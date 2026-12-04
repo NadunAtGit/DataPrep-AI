@@ -141,8 +141,15 @@ def _column_issues(col: dict[str, Any]) -> list[dict[str, Any]]:
     return issues
 
 
-def assess_quality(df: pd.DataFrame) -> dict[str, Any]:
-    profile = profile_dataframe(df)
+def assess_quality(
+    df: pd.DataFrame,
+    profile: dict[str, Any] | None = None,
+    outlier_results: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+    if profile is None:
+        profile = profile_dataframe(df)
+    if outlier_results is None:
+        outlier_results = detect_outliers(df)
     issues: list[dict[str, Any]] = []
 
     if profile["duplicate_rows"]:
@@ -160,7 +167,7 @@ def assess_quality(df: pd.DataFrame) -> dict[str, Any]:
     for col in profile["column_profiles"]:
         issues.extend(_column_issues(col))
 
-    for result in detect_outliers(df):
+    for result in outlier_results:
         if result["outlier_count"]:
             severity = "medium" if result["outlier_pct"] >= OUTLIER_MEDIUM_PCT else "low"
             issues.append(_issue(

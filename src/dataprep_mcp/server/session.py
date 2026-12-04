@@ -2,16 +2,21 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 
+@dataclass
 @dataclass
 class DatasetEntry:
     dataset_id: str
     path: Path
     df: pd.DataFrame
     loaded_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    # Results that are expensive to compute. Safe because a dataset never changes:
+    # in Phase 5, preprocessing creates a new version instead of editing this one.
+    cache: dict[str, Any] = field(default_factory=dict)
 
 
 class DatasetStore:

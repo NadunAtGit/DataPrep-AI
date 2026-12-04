@@ -37,7 +37,12 @@ def overview(entry: DatasetEntry, sample_rows: int = 5) -> DatasetOverview:
 
 
 def profile(entry: DatasetEntry, columns: list[str] | None = None) -> DatasetProfile:
-    result = profiling.profile_dataframe(entry.df, columns)  # ValueError on unknown columns
+    if columns:
+        result = profiling.profile_dataframe(entry.df, columns)  # ValueError on unknown
+    else:
+        if "profile" not in entry.cache:
+            entry.cache["profile"] = profiling.profile_dataframe(entry.df)
+        result = entry.cache["profile"]
     return DatasetProfile(dataset_id=entry.dataset_id, **result)
 
 
@@ -47,4 +52,8 @@ def column_profile(entry: DatasetEntry, column: str) -> ColumnProfile:
 
 
 def quality_report(entry: DatasetEntry) -> QualityReport:
-    return QualityReport(dataset_id=entry.dataset_id, **quality.assess_quality(entry.df))
+    if "quality" not in entry.cache:
+        entry.cache["quality"] = quality.assess_quality(
+            entry.df, profile=entry.cache.get("profile")
+        )
+    return QualityReport(dataset_id=entry.dataset_id, **entry.cache["quality"])

@@ -175,13 +175,13 @@ def profile_column(name: str, series: pd.Series, total_rows: int) -> dict[str, A
     return profile
 
 
-def profile_dataframe(df: pd.DataFrame, columns: list[str] | None = None) -> dict[str, Any]:
-    selected = check_columns(df, columns)
+def summarize_profile(
+    df: pd.DataFrame, column_profiles: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Dataset-level summary around already-computed column profiles."""
     rows = len(df)
-    column_profiles = [profile_column(c, df[c], rows) for c in selected]
     duplicate_rows = int(df.duplicated().sum())
     missing_cells = int(df.isna().sum().sum())
-
     return {
         "rows": rows,
         "columns": df.shape[1],
@@ -193,6 +193,11 @@ def profile_dataframe(df: pd.DataFrame, columns: list[str] | None = None) -> dic
         "column_kinds": dict(Counter(p["kind"] for p in column_profiles)),
         "column_profiles": column_profiles,
     }
+
+
+def profile_dataframe(df: pd.DataFrame, columns: list[str] | None = None) -> dict[str, Any]:
+    selected = check_columns(df, columns)
+    return summarize_profile(df, [profile_column(c, df[c], len(df)) for c in selected])
 
 
 def id_like_columns(df: pd.DataFrame) -> list[str]:
