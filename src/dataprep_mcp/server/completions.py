@@ -37,7 +37,7 @@ def complete_argument(
     if name == "dataset_id":
         return _starting_with(store.list_ids(), value)
 
-    if name == "column":
+    if name in ("column", "target"):
         known = (context.arguments or {}) if context else {}
         dataset_id = known.get("dataset_id")
         if not dataset_id:

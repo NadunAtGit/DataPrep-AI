@@ -30,6 +30,9 @@ def register_resources(mcp: FastMCP) -> None:
             [
                 {
                     "dataset_id": e.dataset_id,
+                     "version": e.version,
+                    "created_from": e.parent_id,
+                    "target": e.target,
                     "file_name": e.path.name,
                     "rows": len(e.df),
                     "columns": e.df.shape[1],
@@ -89,3 +92,12 @@ def register_resources(mcp: FastMCP) -> None:
     def dataset_sample(dataset_id: str, rows: int = 20) -> str:
         rows = max(1, min(rows, MAX_SAMPLE_ROWS))
         return _entry(dataset_id).df.head(rows).to_csv(index=False)
+
+    @mcp.resource(
+        "dataset://{dataset_id}/history",
+        name="dataset_history",
+        description="Version lineage and the preprocessing steps applied to reach it",
+        mime_type="application/json",
+    )
+    def dataset_history(dataset_id: str) -> str:
+        return json.dumps(views.history(_entry(dataset_id)), indent=2)

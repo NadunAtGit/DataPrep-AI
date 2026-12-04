@@ -57,3 +57,22 @@ def register_prompts(mcp: FastMCP) -> None:
             "3. Summarise its type, missing values, distribution and any issues.\n"
             "4. Say whether it looks useful as a model feature, and why."
         )
+
+    @mcp.prompt(
+        name="prepare_for_modeling",
+        description="Choose a target, review preprocessing and apply approved cleaning",
+    )
+    def prepare_for_modeling(
+        dataset_id: Annotated[str, Field(description="ID returned by load_dataset")],
+        target: Annotated[str, Field(description="Column you want to predict")],
+    ) -> str:
+        return (
+            f"Prepare dataset {dataset_id} for predicting '{target}'.\n\n"
+            f"1. Call analyze_target for '{target}'. Show me the suggested task and any "
+            "warnings, and ask me to confirm the target. Wait for my answer.\n"
+            "2. After I confirm, call set_target.\n"
+            "3. Call recommend_preprocessing. Explain the cleaning operations, and explain "
+            "why the pipeline steps are applied later, at training time.\n"
+            "4. Call apply_preprocessing. I will approve operations in the form it shows.\n"
+            "5. Report the new dataset id and compare the before and after statistics."
+        )

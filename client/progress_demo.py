@@ -14,6 +14,8 @@ from pathlib import Path
 
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
+from fastmcp.exceptions import ToolError
+from mcp.shared.exceptions import MCPError
 
 
 async def show_progress(progress: float, total: float | None, message: str | None) -> None:
@@ -30,7 +32,7 @@ async def timed_call(client: Client, label: str, tool: str, arguments: dict):
         result = await client.call_tool(tool, arguments, progress_handler=show_progress)
         print(f"  done in {time.perf_counter() - start:.1f}s")
         return result
-    except Exception as exc:
+    except (ToolError, MCPError) as exc:  # tool failed, or a protocol-level error
         print(f"  stopped after {time.perf_counter() - start:.1f}s: {exc}")
         return None
 

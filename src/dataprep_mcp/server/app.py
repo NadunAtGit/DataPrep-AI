@@ -1,6 +1,7 @@
 from fastmcp import FastMCP
 
 from dataprep_mcp.server.completions import complete_argument
+from dataprep_mcp.server.preprocessing_tools import register_preprocessing_tools
 from dataprep_mcp.server.prompts import register_prompts
 from dataprep_mcp.server.resources import register_resources
 from dataprep_mcp.server.tools import register_tools
@@ -12,7 +13,10 @@ mcp = FastMCP(
         "Workflow: load_dataset -> get_overview -> assess_quality. "
         "load_dataset returns resource links (dataset://{id}/overview, /profile, "
         "/quality, /sample): read those for details instead of calling tools repeatedly. "
-        "Use profile_dataset or detect_outliers for specific columns."
+        "Use profile_dataset or detect_outliers for specific columns. "
+        "To prepare for modelling: analyze_target -> set_target (after the user "
+        "confirms) -> recommend_preprocessing -> apply_preprocessing. The user approves "
+        "every change, and each applied change creates a new dataset version."
     ),
     # Unexpected exceptions reach the client as a generic error, without stack details.
     # Only ToolError and ResourceError messages, which we write on purpose, are shown.
@@ -20,6 +24,7 @@ mcp = FastMCP(
 )
 
 register_tools(mcp)
+register_preprocessing_tools(mcp)
 register_resources(mcp)
 register_prompts(mcp)
 mcp.add_completion_handler(complete_argument)

@@ -8,15 +8,20 @@ import pandas as pd
 
 
 @dataclass
-@dataclass
 class DatasetEntry:
     dataset_id: str
     path: Path
     df: pd.DataFrame
     loaded_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     # Results that are expensive to compute. Safe because a dataset never changes:
-    # in Phase 5, preprocessing creates a new version instead of editing this one.
+    # preprocessing creates a new version instead of editing this one.
     cache: dict[str, Any] = field(default_factory=dict)
+    # Versioning: version 1 is the loaded file; each approved preprocessing run
+    # creates a new entry that points back to the one it came from.
+    version: int = 1
+    parent_id: str | None = None
+    history: list[dict[str, Any]] = field(default_factory=list)
+    target: str | None = None
 
 
 class DatasetStore:
@@ -27,6 +32,25 @@ class DatasetStore:
         dataset_id = f"ds_{uuid.uuid4().hex[:8]}"
         entry = DatasetEntry(dataset_id=dataset_id, path=path, df=df)
         self._items[dataset_id] = entry
+        return entry
+
+    def add_version(
+        self, parent: DatasetEntry, df: pd.DataFrame, steps: list[dict[str, Any]]
+    ) -> DatasetEntry:
+        entry = self.add(parent.path, df)
+        entry.version = parent.version + 1
+        entry.parent_id = parent.dataset_id
+        entry.target = parent.target if parent.target in df.columns else None
+        entry.history = [
+            *parent.history,
+            {
+                "version": entry.version,
+                "dataset_id": entry.dataset_id,
+                "created_from": parent.dataset_id,
+                "created_at": entry.loaded_at.isoformat(),
+                "steps": steps,
+            },
+        ]
         return entry
 
     def get(self, dataset_id: str) -> DatasetEntry:
@@ -42,6 +66,7 @@ class DatasetStore:
 
     def entries(self) -> list[DatasetEntry]:
         return list(self._items.values())
+
 
 # With stdio, each client starts its own server process, so one store is enough for now.
 store = DatasetStore()
