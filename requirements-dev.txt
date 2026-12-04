@@ -1,13 +1,7 @@
-# MCP server
-fastmcp>=2.10
+-r requirements.txt
 
-# Data engine
-pandas>=2.2
-numpy>=1.26
-duckdb>=1.1
-pyarrow>=16.0      # Parquet support
-openpyxl>=3.1      # Excel (.xlsx) support
-scipy>=1.13
-
-# Schemas and validation
-pydantic>=2.7
+pytest>=8.0
+pytest-asyncio>=0.23
+ruff>=0.5
+mypy>=1.10
+pandas-stubs>=2.2

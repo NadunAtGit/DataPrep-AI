@@ -1,0 +1,11 @@
+customer_id,age,city,income,signup_date,country,churned
+1001,34,Colombo,85000,2024-01-15,LK,0
+1002,,Kandy,62000,2024-02-03,LK,1
+1003,45,Galle,,2024-02-20,LK,0
+1004,29,Colombo,91000,2024-03-11,LK,0
+1005,52,colombo,120000,2024-03-28,LK,1
+1006,41,Kandy,58000,,LK,0
+1004,29,Colombo,91000,2024-03-11,LK,0
+1007,38,Jaffna,73000,2024-04-09,LK,1
+1008,27,Galle,950000,2024-05-01,LK,0
+1009,,Colombo,67000,2024-05-19,LK,0

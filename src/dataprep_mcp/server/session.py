@@ -1,0 +1,40 @@
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+
+@dataclass
+class DatasetEntry:
+    dataset_id: str
+    path: Path
+    df: pd.DataFrame
+    loaded_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class DatasetStore:
+    def __init__(self) -> None:
+        self._items: dict[str, DatasetEntry] = {}
+
+    def add(self, path: Path, df: pd.DataFrame) -> DatasetEntry:
+        dataset_id = f"ds_{uuid.uuid4().hex[:8]}"
+        entry = DatasetEntry(dataset_id=dataset_id, path=path, df=df)
+        self._items[dataset_id] = entry
+        return entry
+
+    def get(self, dataset_id: str) -> DatasetEntry:
+        try:
+            return self._items[dataset_id]
+        except KeyError:
+            raise KeyError(
+                f"Unknown dataset_id '{dataset_id}'. Call load_dataset first."
+            ) from None
+
+    def list_ids(self) -> list[str]:
+        return list(self._items)
+
+
+# With stdio, each client starts its own server process, so one store is enough for now.
+store = DatasetStore()
