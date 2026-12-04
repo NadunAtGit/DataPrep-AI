@@ -18,6 +18,27 @@ SEVERITY_WEIGHT = {"high": 15, "medium": 7, "low": 2}
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def _fmt(value: float | None) -> str:
+    if value is None:
+        return "n/a"
+    return f"{value:,.0f}" if abs(value) >= 100 else f"{value:,.2f}"
+
+
+def _impute_hint(col: dict[str, Any]) -> str:
+    if col["kind"] == "numeric":
+        return ("Impute with the median (robust to outliers), fitting the imputer "
+                "on training data only.")
+    if col["kind"] == "datetime" or col["suggested_type"] == "datetime":
+        return ("Check why dates are missing. Impute only if a sensible default exists; "
+                "otherwise drop those rows or add a 'date missing' indicator.")
+    return ("Impute with the most frequent value or a separate 'Unknown' category, "
+            "fitting on training data only.")
+
+
 def _issue(
     code: str,
     severity: str,
@@ -61,8 +82,7 @@ def _column_issues(col: dict[str, Any]) -> list[dict[str, Any]]:
         elif missing_pct >= MEDIUM_MISSING_PCT:
             issues.append(_issue(
                 "MISSING_VALUES", "medium", [name], measured, message,
-                "Impute (median for numbers, most frequent value for categories), "
-                "fitting the imputer on training data only.",
+                _impute_hint(col),
             ))
         else:
             issues.append(_issue(
@@ -130,7 +150,9 @@ def assess_quality(df: pd.DataFrame) -> dict[str, Any]:
         issues.append(_issue(
             "DUPLICATE_ROWS", severity, [],
             {"duplicate_rows": profile["duplicate_rows"], "duplicate_pct": profile["duplicate_pct"]},
-            f"{profile['duplicate_rows']} rows ({profile['duplicate_pct']}%) are exact copies of another row.",
+            f"{_plural(profile['duplicate_rows'], 'row')} ({profile['duplicate_pct']}%) "
+            f"{'is an exact copy' if profile['duplicate_rows'] == 1 else 'are exact copies'} "
+            "of another row.",
             "Remove duplicates before training; otherwise the same record can end up in "
             "both the training and test sets.",
         ))
@@ -149,8 +171,9 @@ def assess_quality(df: pd.DataFrame) -> dict[str, Any]:
                     "lower_bound": result["lower_bound"],
                     "upper_bound": result["upper_bound"],
                 },
-                f"'{result['column']}' has {result['outlier_count']} values outside the expected "
-                f"range ({result['lower_bound']} to {result['upper_bound']}, IQR method).",
+                f"'{result['column']}' has {_plural(result['outlier_count'], 'value')} outside "
+                f"the expected range ({_fmt(result['lower_bound'])} to "
+                f"{_fmt(result['upper_bound'])}, IQR method).",
                 "Check whether these are data-entry errors or real extreme values before "
                 "removing or capping them.",
             ))

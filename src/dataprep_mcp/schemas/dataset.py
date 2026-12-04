@@ -9,6 +9,10 @@ class LoadResult(BaseModel):
     rows: int
     columns: int
     message: str
+    resources: dict[str, str] = Field(
+        default_factory=dict,
+        description="Resource URIs to read for details, keyed by kind",
+    )
 
 
 class ColumnInfo(BaseModel):

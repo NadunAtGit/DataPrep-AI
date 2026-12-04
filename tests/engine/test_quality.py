@@ -25,3 +25,14 @@ def test_clean_data_has_no_issues():
     report = quality.assess_quality(df)
     assert report["issues"] == []
     assert report["quality_score"] == 100
+
+
+def test_messages_are_readable(messy_df):
+    issues = quality.assess_quality(messy_df)["issues"]
+    messages = " ".join(i["message"] for i in issues)
+    assert "1 rows" not in messages and "1 values" not in messages
+
+    date_issue = next(
+        i for i in issues if i["code"] == "MISSING_VALUES" and i["columns"] == ["signup_date"]
+    )
+    assert "median" not in date_issue["suggestion"]

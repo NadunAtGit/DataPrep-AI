@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -11,7 +11,7 @@ class DatasetEntry:
     dataset_id: str
     path: Path
     df: pd.DataFrame
-    loaded_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    loaded_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 class DatasetStore:
@@ -35,6 +35,8 @@ class DatasetStore:
     def list_ids(self) -> list[str]:
         return list(self._items)
 
+    def entries(self) -> list[DatasetEntry]:
+        return list(self._items.values())
 
 # With stdio, each client starts its own server process, so one store is enough for now.
 store = DatasetStore()
