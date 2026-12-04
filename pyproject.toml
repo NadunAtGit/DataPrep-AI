@@ -9,7 +9,7 @@ description = "MCP server for agent-driven dataset analysis with human-in-the-lo
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "YOUR NAME", email = "you@example.com" }]
+authors = [{ name = "Nadun Sooriyaarachchi", email = "nadunbiz27@gmail.com" }]
 requires-python = ">=3.11"
 keywords = ["mcp", "model-context-protocol", "fastmcp", "data-quality", "eda", "llm"]
 classifiers = [
