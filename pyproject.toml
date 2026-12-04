@@ -1,14 +1,30 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "dataprep-mcp"
 version = "0.1.0"
 description = "MCP server for agent-driven dataset analysis with human-in-the-loop preprocessing"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "YOUR NAME", email = "you@example.com" }]
 requires-python = ">=3.11"
+keywords = ["mcp", "model-context-protocol", "fastmcp", "data-quality", "eda", "llm"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
 dependencies = [
-    "fastmcp>=2.10",
+    "fastmcp>=4.2,<5",
     "pandas>=2.2",
     "numpy>=1.26",
     "duckdb>=1.1",
@@ -16,13 +32,19 @@ dependencies = [
     "openpyxl>=3.1",
     "scipy>=1.13",
     "pydantic>=2.7",
+    "cryptography>=42",
 ]
 
 [project.optional-dependencies]
 agent = ["anthropic>=0.40"]
 
+[project.urls]
+Homepage = "https://github.com/NadunAtGit/DataPrep-AI"
+Issues = "https://github.com/NadunAtGit/DataPrep-AI/issues"
+
 [project.scripts]
 dataprep-mcp = "dataprep_mcp.__main__:main"
+dataprep-mcp-auth = "dataprep_mcp.auth_cli:main"
 dataprep-client = "dataprep_mcp.client.cli:main"
 
 [tool.setuptools.packages.find]

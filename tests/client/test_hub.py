@@ -64,11 +64,17 @@ def test_config_file_and_transports(tmp_path, monkeypatch):
     config.write_text(json.dumps({"mcpServers": {
         "local": {"command": "python", "args": ["-m", "dataprep_mcp"], "env": {"X": "1"}},
         "remote": {"url": "https://example.com/mcp"},
+        "secured": {"url": "https://example.com/mcp", "token_env": "DATAPREP_TEST_TOKEN"},
     }}))
     servers = load_servers(config)
     local = transport_for(servers["local"])
     assert local.command.endswith(("python", "python.exe", "python3", "python3.13"))
     assert local.env["X"] == "1" and "PATH" in local.env
-    assert transport_for(servers["remote"]) == "https://example.com/mcp"
+    remote = transport_for(servers["remote"])
+    assert remote.url == "https://example.com/mcp" and remote.auth is None
+    with pytest.raises(ValueError, match="DATAPREP_TEST_TOKEN"):
+        transport_for(servers["secured"])
+    monkeypatch.setenv("DATAPREP_TEST_TOKEN", "abc")
+    assert transport_for(servers["secured"]).auth is not None
     with pytest.raises(FileNotFoundError):
         load_servers(tmp_path / "missing.json")

@@ -1,4 +1,6 @@
 from fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from dataprep_mcp.server.completions import complete_argument
 from dataprep_mcp.server.dashboard import register_dashboard
@@ -36,3 +38,8 @@ register_dashboard(mcp)
 register_resources(mcp)
 register_prompts(mcp)
 mcp.add_completion_handler(complete_argument)
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health(_request: Request) -> JSONResponse:
+    """Liveness check for Docker and load balancers (HTTP mode only, no token needed)."""
+    return JSONResponse({"status": "ok", "server": mcp.name})

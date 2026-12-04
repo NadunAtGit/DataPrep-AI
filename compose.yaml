@@ -1,0 +1,14 @@
+# docker compose up --build
+# Needs keys/public.pem first:  dataprep-mcp-auth keys
+services:
+  dataprep:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"   # drop "127.0.0.1:" to expose it on your network
+    environment:
+      DATAPREP_AUTH_PUBLIC_KEY_FILE: /run/keys/public.pem
+    volumes:
+      - ./examples:/data/examples:ro
+      - ./data:/data/files
+      - ./keys/public.pem:/run/keys/public.pem:ro   # public key only, never private.pem
+    restart: unless-stopped

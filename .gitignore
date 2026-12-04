@@ -39,3 +39,10 @@ workspace/
 reports/
 
 mcp_servers.json
+
+
+keys/
+dist/
+build/
+*.egg-info/
+.env
