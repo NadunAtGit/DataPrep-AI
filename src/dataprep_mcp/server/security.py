@@ -39,3 +39,15 @@ def validate_dataset_path(path_str: str) -> Path:
             f"File is {size_mb:.1f} MB; the limit is {max_file_mb():.0f} MB."
         )
     return path
+
+def reports_dir() -> Path:
+    """Folder for exported reports: DATAPREP_REPORTS_DIR, else <first allowed folder>/reports."""
+    configured = os.environ.get("DATAPREP_REPORTS_DIR")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    dirs = allowed_dirs()
+    if not dirs:
+        raise PathNotAllowedError(
+            "No folder to write reports to. Set DATAPREP_REPORTS_DIR or DATAPREP_ALLOWED_DIRS."
+        )
+    return dirs[0] / "reports"

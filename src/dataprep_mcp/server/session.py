@@ -61,6 +61,17 @@ class DatasetStore:
                 f"Unknown dataset_id '{dataset_id}'. Call load_dataset first."
             ) from None
 
+    def lineage(self, entry: DatasetEntry) -> list[DatasetEntry]:
+        """All versions that share this entry's original file, oldest first."""
+        def root_of(e: DatasetEntry) -> str:
+            while e.parent_id is not None and e.parent_id in self._items:
+                e = self._items[e.parent_id]
+            return e.dataset_id
+
+        root = root_of(entry)
+        family = [e for e in self._items.values() if root_of(e) == root]
+        return sorted(family, key=lambda e: (e.version, e.loaded_at))
+    
     def list_ids(self) -> list[str]:
         return list(self._items)
 

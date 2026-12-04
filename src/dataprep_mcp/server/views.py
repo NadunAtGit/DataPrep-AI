@@ -1,12 +1,21 @@
 """Build response models from a stored dataset. Shared by tools and resources."""
 
+from datetime import UTC, datetime
 from typing import Any
 
-from dataprep_mcp.engine import loading, preprocessing, profiling, quality, target
+from dataprep_mcp.engine import (
+    distributions,
+    loading,
+    preprocessing,
+    profiling,
+    quality,
+    target,
+)
+from dataprep_mcp.schemas.dashboard import ColumnSummary, DashboardData, VersionInfo
 from dataprep_mcp.schemas.dataset import ColumnInfo, DatasetOverview
 from dataprep_mcp.schemas.preprocessing import PreprocessingPlan, TargetAnalysis
 from dataprep_mcp.schemas.profile import ColumnProfile, DatasetProfile, QualityReport
-from dataprep_mcp.server.session import DatasetEntry
+from dataprep_mcp.server.session import DatasetEntry, store
 
 # kind -> (mime type, description)
 RESOURCE_KINDS: dict[str, tuple[str, str]] = {
@@ -96,3 +105,80 @@ def history(entry: DatasetEntry) -> dict[str, Any]:
         "columns": entry.df.shape[1],
         "history": entry.history,
     }
+
+
+def histograms(entry: DatasetEntry) -> dict[str, dict[str, Any]]:
+    if "histograms" not in entry.cache:
+        kinds = {c["name"]: c["kind"] for c in profile_dict(entry)["column_profiles"]}
+        entry.cache["histograms"] = distributions.column_distributions(entry.df, kinds)
+    return entry.cache["histograms"]
+
+
+def dashboard_data(entry: DatasetEntry) -> DashboardData:
+    profile = profile_dict(entry)
+    report = quality_dict(entry)
+    bins = histograms(entry)
+
+    issues_by_column: dict[str, list[str]] = {}
+    outliers_by_column: dict[str, int] = {}
+    for issue in report["issues"]:
+        for column in issue["columns"]:
+            issues_by_column.setdefault(column, []).append(issue["code"])
+            if issue["code"] == "OUTLIERS":
+                outliers_by_column[column] = issue["measured"]["outlier_count"]
+
+    summaries = [
+        ColumnSummary(
+            name=c["name"],
+            kind=c["kind"],
+            dtype=c["dtype"],
+            missing=c["missing"],
+            missing_pct=c["missing_pct"],
+            unique=c["unique"],
+            unique_pct=c["unique_pct"],
+            is_constant=c["is_constant"],
+            looks_like_id=c["looks_like_id"],
+            is_target=c["name"] == entry.target,
+            suggested_type=c["suggested_type"],
+            numeric=c["numeric"],
+            histogram=bins.get(c["name"], {}).get("bins", []),
+            histogram_hidden_below=bins.get(c["name"], {}).get("hidden_below", 0),
+            histogram_hidden_above=bins.get(c["name"], {}).get("hidden_above", 0),
+            top_values=(c["categorical"] or {}).get("top_values", []),
+            outlier_count=outliers_by_column.get(c["name"], 0),
+            issue_codes=issues_by_column.get(c["name"], []),
+        )
+        for c in profile["column_profiles"]
+    ]
+    versions = [
+        VersionInfo(
+            dataset_id=e.dataset_id,
+            version=e.version,
+            created_from=e.parent_id,
+            rows=len(e.df),
+            columns=e.df.shape[1],
+            is_current=e.dataset_id == entry.dataset_id,
+        )
+        for e in store.lineage(entry)
+    ]
+    return DashboardData(
+        dataset_id=entry.dataset_id,
+        file_name=entry.path.name,
+        version=entry.version,
+        target=entry.target,
+        rows=profile["rows"],
+        columns=profile["columns"],
+        memory_mb=profile["memory_mb"],
+        duplicate_rows=profile["duplicate_rows"],
+        duplicate_pct=profile["duplicate_pct"],
+        missing_cells=profile["missing_cells"],
+        missing_cells_pct=profile["missing_cells_pct"],
+        quality_score=report["quality_score"],
+        issue_counts=report["issue_counts"],
+        issues=report["issues"],
+        column_kinds=profile["column_kinds"],
+        column_summaries=summaries,
+        versions=versions,
+        history=entry.history,
+        generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
+    )

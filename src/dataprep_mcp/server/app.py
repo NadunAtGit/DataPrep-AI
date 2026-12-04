@@ -1,6 +1,7 @@
 from fastmcp import FastMCP
 
 from dataprep_mcp.server.completions import complete_argument
+from dataprep_mcp.server.dashboard import register_dashboard
 from dataprep_mcp.server.preprocessing_tools import register_preprocessing_tools
 from dataprep_mcp.server.prompts import register_prompts
 from dataprep_mcp.server.resources import register_resources
@@ -16,7 +17,9 @@ mcp = FastMCP(
         "Use profile_dataset or detect_outliers for specific columns. "
         "To prepare for modelling: analyze_target -> set_target (after the user "
         "confirms) -> recommend_preprocessing -> apply_preprocessing. The user approves "
-        "every change, and each applied change creates a new dataset version."
+        "every change, and each applied change creates a new dataset version. "
+        "To show results visually, call show_dashboard; if the client cannot display "
+        "it, call export_dashboard to save it as an HTML file."
     ),
     # Unexpected exceptions reach the client as a generic error, without stack details.
     # Only ToolError and ResourceError messages, which we write on purpose, are shown.
@@ -25,6 +28,7 @@ mcp = FastMCP(
 
 register_tools(mcp)
 register_preprocessing_tools(mcp)
+register_dashboard(mcp)
 register_resources(mcp)
 register_prompts(mcp)
 mcp.add_completion_handler(complete_argument)

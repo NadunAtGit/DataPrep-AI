@@ -19,7 +19,7 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
 def _plural(count: int, word: str) -> str:
-    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+    return f"{count:,} {word}" if count == 1 else f"{count:,} {word}s"
 
 
 def _fmt(value: float | None) -> str:
@@ -72,7 +72,7 @@ def _column_issues(col: dict[str, Any]) -> list[dict[str, Any]]:
     missing_pct = col["missing_pct"]
     if missing_pct > 0:
         measured = {"missing": col["missing"], "missing_pct": missing_pct}
-        message = f"'{name}' is missing {missing_pct}% of its values ({col['missing']} of {rows})."
+        message = (f"'{name}' is missing {missing_pct}% of its values " f"({col['missing']:,} of {rows:,}).")
         if missing_pct >= HIGH_MISSING_PCT:
             issues.append(_issue(
                 "HIGH_MISSING", "high", [name], measured, message,
@@ -134,7 +134,7 @@ def _column_issues(col: dict[str, Any]) -> list[dict[str, Any]]:
         issues.append(_issue(
             "HIGH_CARDINALITY", "low", [name],
             {"unique": col["unique"], "unique_pct": col["unique_pct"]},
-            f"'{name}' has {col['unique']} distinct values ({col['unique_pct']}% of rows).",
+            f"'{name}' has {col['unique']:,} distinct values ({col['unique_pct']}% of rows).",
             "One-hot encoding would create too many columns; group rare values or use "
             "frequency or target encoding.",
         ))

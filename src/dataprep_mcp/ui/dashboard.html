@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataPrep dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --bar: #257de0;
+    --bar-hover: #1b64be;
+    --wash: rgba(37, 125, 224, 0.08);
+    --high: #dc3c3d;
+    --medium: #f18a59;
+    --low: #fbb315;
+    --good: #006c10;
+    --radius: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --bar: #338ced;
+    --bar-hover: #6aabf1;
+    --wash: rgba(51, 140, 237, 0.14);
+    --good: #53c556;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  main { padding: 16px; display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
+  .muted { color: var(--ink-2); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink-2); }
+  select, button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover { background: var(--wash); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+  .tile .value { font-size: 24px; font-weight: 600; }
+  .tile .label { font-size: 12px; color: var(--ink-2); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .issue { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--grid); }
+  .issue:first-of-type { border-top: 0; padding-top: 0; }
+  .issue details { grid-column: 2; font-size: 13px; color: var(--ink-2); }
+  .issue summary { cursor: pointer; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chip svg { flex: none; }
+  .columns-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .columns-list button[aria-pressed="true"] { border-color: var(--bar); background: var(--wash); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px 16px; margin: 12px 0; }
+  .stats div { font-size: 13px; }
+  .stats b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  svg text { fill: var(--ink-2); font-size: 11px; pointer-events: none; }
+  .bar { fill: var(--bar); pointer-events: none; }  /* the hit area underneath gets the mouse */
+  .hit:hover + .bar, .bar.active { fill: var(--bar-hover); }
+  .hbars { display: grid; gap: 6px; }
+  .hbar-row { display: grid; grid-template-columns: minmax(70px, 32%) 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+  .hbar-row:hover .hbar-fill { background: var(--bar-hover); }
+  .hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--ink-2); }
+  .hbar-track { display: block; height: 14px; }
+  .hbar-fill { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .hbar-value { min-width: 64px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+  td.num, th.num { text-align: right; }
+  #tooltip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+             border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none; z-index: 10; }
+  .timeline li { margin-bottom: 8px; }
+  .notice { padding: 24px; text-align: center; color: var(--ink-2); }
+  .error { color: var(--high); }
+</style>
+</head>
+<body>
+<main id="app"><div class="notice">Loading dashboard…</div></main>
+<div id="tooltip" role="tooltip"></div>
+
+<!-- export_dashboard replaces "null" with the data, so the file also works on its own. -->
+<script id="dataprep-data" type="application/json">null</script>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ *
+ * 1. Talking to the host (MCP Apps protocol, JSON-RPC over postMessage)
+ * ------------------------------------------------------------------ */
+const host = {
+  nextId: 1,
+  pending: new Map(),
+  connected: false,
+
+  send(message) { window.parent.postMessage(message, "*"); },
+
+  request(method, params) {
+    const id = this.nextId++;
+    this.send({ jsonrpc: "2.0", id, method, params });
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error(`${method} timed out`));
+      }, 30000);
+    });
+  },
+
+  notify(method, params) { this.send({ jsonrpc: "2.0", method, params }); },
+
+  respond(id, result) { this.send({ jsonrpc: "2.0", id, result }); },
+
+  async callTool(name, args) {
+    const result = await this.request("tools/call", { name, arguments: args });
+    if (result.isError) throw new Error(textOf(result) || `${name} failed`);
+    return result.structuredContent;
+  },
+};
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window.parent) return;          // only listen to our host
+  const msg = event.data;
+  if (!msg || msg.jsonrpc !== "2.0") return;
+
+  if (msg.id !== undefined && !msg.method) {             // a response to our request
+    const waiting = host.pending.get(msg.id);
+    if (!waiting) return;
+    host.pending.delete(msg.id);
+    msg.error ? waiting.reject(new Error(msg.error.message)) : waiting.resolve(msg.result);
+    return;
+  }
+
+  switch (msg.method) {                                  // a notification or request from the host
+    case "ui/notifications/tool-input":
+      showNotice(`Building the dashboard for ${msg.params?.arguments?.dataset_id ?? "the dataset"}…`);
+      break;
+    case "ui/notifications/tool-result":
+      if (msg.params?.isError) showError(textOf(msg.params) || "The tool call failed.");
+      else if (msg.params?.structuredContent) render(msg.params.structuredContent);
+      break;
+    case "ui/notifications/tool-cancelled":
+      showNotice("The request was cancelled.");
+      break;
+    case "ui/notifications/host-context-changed":
+      applyHostContext(msg.params || {});
+      break;
+    case "ui/resource-teardown":
+      host.respond(msg.id, {});
+      break;
+    default:
+      if (msg.id !== undefined) {
+        host.send({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "Method not found" } });
+      }
+  }
+});
+
+function applyHostContext(context) {
+  if (context.theme === "dark" || context.theme === "light") {
+    document.documentElement.dataset.theme = context.theme;
+  }
+}
+
+async function connectToHost() {
+  const info = { name: "dataprep-dashboard", version: "0.1.0" };
+  const result = await host.request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: info,
+    clientInfo: info,
+    appCapabilities: { availableDisplayModes: ["inline"] },
+  });
+  applyHostContext(result?.hostContext || {});
+  host.notify("ui/notifications/initialized", {});
+  host.connected = true;
+
+  // Tell the host how tall we are, so it can size the frame.
+  new ResizeObserver(() => {
+    host.notify("ui/notifications/size-changed", {
+      width: Math.ceil(document.documentElement.scrollWidth),
+      height: Math.ceil(document.documentElement.scrollHeight),
+    });
+  }).observe(document.body);
+}
+
+/* ------------------------------------------------------------------ *
+ * 2. Small helpers
+ * ------------------------------------------------------------------ */
+const nf = new Intl.NumberFormat();
+const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const SVG = "http://www.w3.org/2000/svg";
+
+function when(iso) { return new Date(iso).toLocaleString(); }
+
+function rowsText(n) { return `${nf.format(n)} ${n === 1 ? "row" : "rows"}`; }
+
+function textOf(result) {
+  return (result?.content || []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
+}
+
+function fmt(value) {
+  if (value === null || value === undefined) return "–";
+  if (typeof value !== "number") return String(value);
+  if (Math.abs(value) >= 1000) return compact.format(value);
+  return Number.isInteger(value) ? nf.format(value) : value.toFixed(2);
+}
+
+/* Build DOM safely: every piece of data is inserted as text, never as HTML. */
+function el(tag, attrs = {}, ...children) {
+  const node = tag.startsWith("svg:") ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const tooltip = document.getElementById("tooltip");
+function showTip(event, lines) {
+  tooltip.replaceChildren(...lines.map((line, i) => el("div", { style: i === 0 ? "font-weight:600" : "" }, line)));
+  tooltip.style.display = "block";
+  const x = Math.min(event.clientX + 12, window.innerWidth - tooltip.offsetWidth - 8);
+  const y = Math.max(8, event.clientY - tooltip.offsetHeight - 12);
+  tooltip.style.left = `${x}px`;
+  tooltip.style.top = `${y}px`;
+}
+function hideTip() { tooltip.style.display = "none"; }
+
+/* A bar with only its data end rounded (4px), anchored square to the baseline. */
+function barPath(x, y, w, h, horizontal) {
+  const r = Math.max(0, Math.min(4, w / 2, h / 2));
+  if (horizontal) {
+    return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+  }
+  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+}
+
+const SEVERITY = {
+  high:   { label: "High",   color: "var(--high)" },
+  medium: { label: "Medium", color: "var(--medium)" },
+  low:    { label: "Low",    color: "var(--low)" },
+};
+
+/* Status always pairs an icon shape and a label with the colour. */
+function severityChip(severity) {
+  const s = SEVERITY[severity];
+  const icon = el("svg:svg", { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true" },
+    severity === "high"
+      ? el("svg:circle", { cx: 6, cy: 6, r: 6, fill: s.color })
+      : severity === "medium"
+        ? el("svg:path", { d: "M6 0.5 L11.5 11 H0.5 Z", fill: s.color })
+        : el("svg:rect", { x: 1, y: 1, width: 10, height: 10, rx: 2, fill: s.color }));
+  return el("span", { class: "chip" }, icon, s.label);
+}
+
+/* ------------------------------------------------------------------ *
+ * 3. Charts (plain SVG)
+ * ------------------------------------------------------------------ */
+function histogram(column, rows) {
+  const bins = column.histogram;
+  const width = 640, height = 220, left = 44, right = 8, top = 8, bottom = 28;
+  const plotW = width - left - right, plotH = height - top - bottom;
+  const max = Math.max(...bins.map((b) => b.count), 1);
+  const step = plotW / bins.length;
+  const gap = Math.min(2, step * 0.2);
+  const discrete = bins.every((b) => b.start === b.end);
+  const total = bins.reduce((sum, b) => sum + b.count, 0) || 1;
+
+  const svg = el("svg:svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", role: "img",
+    "aria-label": `Distribution of ${column.name}` });
+
+  const ticks = max <= 4 ? [...Array(max + 1).keys()] : [0, Math.round(max / 2), max];
+  for (const tick of ticks) {                           // recessive grid, distinct whole-number ticks
+    const y = top + plotH - (tick / max) * plotH;
+    svg.append(el("svg:line", { x1: left, x2: width - right, y1: y, y2: y,
+      stroke: tick === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+    svg.append(el("svg:text", { x: left - 6, y: y + 4, "text-anchor": "end" }, fmt(tick)));
+  }
+
+  bins.forEach((bin, i) => {
+    const h = (bin.count / max) * plotH;
+    const x = left + i * step + gap / 2;
+    const range = discrete ? fmt(bin.start) : `${fmt(bin.start)} to ${fmt(bin.end)}`;
+    const lines = [range, `${rowsText(bin.count)} (${((bin.count / total) * 100).toFixed(1)}%)`];
+    const hit = el("svg:rect", { class: "hit", x: left + i * step, y: top, width: step, height: plotH,
+      fill: "transparent", onmousemove: (e) => showTip(e, lines), onmouseleave: hideTip });
+    svg.append(hit, el("svg:path", { class: "bar", d: barPath(x, top + plotH - h, step - gap, h, false) }));
+  });
+
+  const labelEvery = Math.ceil(bins.length / (discrete ? 12 : 4));
+  bins.forEach((bin, i) => {
+    if (i % labelEvery !== 0 && i !== bins.length - 1) return;
+    const x = discrete ? left + i * step + step / 2 : left + i * step;
+    svg.append(el("svg:text", { x, y: height - 8, "text-anchor": discrete ? "middle" : "start" }, fmt(bin.start)));
+  });
+
+  const table = el("table", {},
+    el("tr", {}, el("th", {}, discrete ? "Value" : "Range"), el("th", { class: "num" }, "Rows")),
+    bins.map((b) => el("tr", {},
+      el("td", {}, discrete ? fmt(b.start) : `${fmt(b.start)} to ${fmt(b.end)}`),
+      el("td", { class: "num" }, nf.format(b.count)))));
+  const hidden = [
+    column.histogram_hidden_below && `${rowsText(column.histogram_hidden_below)} below ${fmt(bins[0].start)}`,
+    column.histogram_hidden_above && `${rowsText(column.histogram_hidden_above)} above ${fmt(bins.at(-1).end)}`,
+  ].filter(Boolean);
+  const note = hidden.length
+    ? el("p", { class: "muted" }, `Zoomed to the 1st–99th percentile so the shape is visible; not shown: ${hidden.join(" and ")}.`)
+    : null;
+  return [svg, note, el("details", {}, el("summary", { class: "muted" }, "Show as table"), table)];
+}
+
+/* Horizontal bars as HTML rows, so labels stay readable at any width. */
+function horizontalBars(items, { label, value, display, tip }) {
+  const max = Math.max(...items.map(value), 1e-9);
+  return el("div", { class: "hbars", role: "list" }, items.map((item) => {
+    const fill = el("span", { class: "hbar-fill" });
+    fill.style.width = `${Math.max(0.5, (value(item) / max) * 100)}%`;
+    return el("div", { class: "hbar-row", role: "listitem",
+        onmousemove: (e) => showTip(e, tip(item)), onmouseleave: hideTip },
+      el("span", { class: "hbar-label", title: label(item) }, label(item)),
+      el("span", { class: "hbar-track" }, fill),
+      el("span", { class: "hbar-value" }, display(item)));
+  }));
+}
+
+/* ------------------------------------------------------------------ *
+ * 4. Sections
+ * ------------------------------------------------------------------ */
+let state = { data: null, selected: null };
+
+function headerSection(d) {
+  const badges = [
+    el("span", { class: "badge" }, d.dataset_id),
+    el("span", { class: "badge" }, `version ${d.version}`),
+    d.target && el("span", { class: "badge" }, `target: ${d.target}`),
+    EMBEDDED && el("span", { class: "badge" }, `exported ${when(d.generated_at)}`),
+  ];
+  let picker = null;
+  if (d.versions.length > 1 && host.connected) {   // switching needs a live host
+    picker = el("label", { class: "muted" }, "Version ",
+      el("select", { onchange: (e) => switchVersion(e.target.value) },
+        d.versions.map((v) => el("option", { value: v.dataset_id, selected: v.is_current },
+          `v${v.version} · ${v.dataset_id} · ${nf.format(v.rows)} rows`))));
+  }
+  return el("header", {}, el("div", {}, el("h1", {}, d.file_name), el("div", { class: "badges" }, badges)), picker);
+}
+
+function tilesSection(d) {
+  const tile = (value, label, note) =>
+    el("div", { class: "card tile" }, el("div", { class: "value" }, value), el("div", { class: "label" }, label),
+      note && el("div", { class: "label" }, note));
+  const counts = d.issue_counts;
+  return el("section", { class: "tiles", "aria-label": "Overview" },
+    tile(nf.format(d.rows), "Rows"),
+    tile(nf.format(d.columns), "Columns", Object.entries(d.column_kinds).map(([k, n]) => `${n} ${k}`).join(", ")),
+    tile(`${d.quality_score}/100`, "Quality score", `${counts.high || 0} high · ${counts.medium || 0} medium · ${counts.low || 0} low`),
+    tile(`${d.missing_cells_pct}%`, "Missing cells", `${nf.format(d.missing_cells)} cells`),
+    tile(nf.format(d.duplicate_rows), "Duplicate rows", `${d.duplicate_pct}% of rows`));
+}
+
+function issuesSection(d) {
+  const body = d.issues.length
+    ? d.issues.map((issue) => el("div", { class: "issue" },
+        severityChip(issue.severity),
+        el("div", {}, issue.message),
+        el("details", {}, el("summary", {}, "Suggestion"), issue.suggestion)))
+    : [el("p", { class: "muted" }, "No issues found.")];
+  return el("section", { class: "card" }, el("h2", {}, `Quality issues (${d.issues.length})`), body);
+}
+
+function missingSection(d) {
+  const cols = d.column_summaries.filter((c) => c.missing > 0).sort((a, b) => b.missing_pct - a.missing_pct);
+  const body = cols.length
+    ? horizontalBars(cols, {
+        label: (c) => c.name,
+        value: (c) => c.missing_pct,
+        display: (c) => `${c.missing_pct}% (${nf.format(c.missing)})`,
+        tip: (c) => [c.name, `${nf.format(c.missing)} missing of ${nf.format(d.rows)} rows`, `${c.missing_pct}%`],
+      })
+    : el("p", { class: "muted" }, "No missing values.");
+  return el("section", { class: "card" }, el("h2", {}, "Missing values by column"), body);
+}
+
+function columnSection(d) {
+  const selected = d.column_summaries.find((c) => c.name === state.selected) || d.column_summaries[0];
+  const list = el("div", { class: "columns-list", role: "group", "aria-label": "Columns" },
+    d.column_summaries.map((c) => el("button", {
+      "aria-pressed": String(c.name === selected.name),
+      onclick: () => { state.selected = c.name; render(d); },
+    }, c.name, c.issue_codes.length ? ` (${c.issue_codes.length})` : "")));
+
+  const flags = [
+    selected.is_target && "Target",
+    selected.looks_like_id && "ID-like",
+    selected.is_constant && "Constant",
+    selected.suggested_type && `Holds ${selected.suggested_type} as text`,
+    selected.outlier_count && `${nf.format(selected.outlier_count)} outliers`,
+  ].filter(Boolean);
+
+  const stat = (label, value) => el("div", {}, el("span", { class: "muted" }, label), el("b", {}, value));
+  const n = selected.numeric;
+  const stats = el("div", { class: "stats" },
+    stat("Type", `${selected.kind} (${selected.dtype})`),
+    stat("Missing", `${selected.missing_pct}%`),
+    stat("Distinct", nf.format(selected.unique)),
+    n && stat("Min", fmt(n.min)), n && stat("Median", fmt(n.median)),
+    n && stat("Mean", fmt(n.mean)), n && stat("Max", fmt(n.max)));
+
+  let chart;
+  if (selected.histogram.length) {
+    chart = histogram(selected, d.rows);
+  } else if (selected.top_values.length) {
+    chart = [el("div", { class: "muted", style: "margin-bottom:6px" }, "Most frequent values"),
+      horizontalBars(selected.top_values, {
+        label: (t) => t.value, value: (t) => t.count,
+        display: (t) => `${nf.format(t.count)} (${t.pct}%)`,
+        tip: (t) => [t.value, rowsText(t.count), `${t.pct}% of non-missing values`],
+      })];
+  } else {
+    chart = el("p", { class: "muted" }, "No chart for this column type.");
+  }
+
+  return el("section", { class: "card" },
+    el("h2", {}, "Columns"), list,
+    el("div", {}, el("b", {}, selected.name), " ",
+      flags.map((f) => el("span", { class: "badge", style: "margin-left:4px" }, f))),
+    stats, chart);
+}
+
+function historySection(d) {
+  if (!d.history.length) return null;
+  return el("section", { class: "card" }, el("h2", {}, "Version history"),
+    el("ol", { class: "timeline" }, d.history.map((h) => el("li", {},
+      el("b", {}, `Version ${h.version}`), el("span", { class: "muted" }, ` from ${h.created_from} · ${when(h.created_at)}`),
+      el("ul", {}, h.steps.map((s) => el("li", {},
+        `${s.id}: rows ${nf.format(s.rows_before)} → ${nf.format(s.rows_after)}, ` +
+        `columns ${s.columns_before} → ${s.columns_after}`)))))));
+}
+
+/* ------------------------------------------------------------------ *
+ * 5. Rendering and start-up
+ * ------------------------------------------------------------------ */
+function render(data) {
+  state.data = data;
+  hideTip();
+  document.getElementById("app").replaceChildren(
+    headerSection(data),
+    tilesSection(data),
+    el("div", { class: "grid-2" }, issuesSection(data), missingSection(data)),
+    columnSection(data),
+    historySection(data));
+}
+
+function showNotice(text) {
+  document.getElementById("app").replaceChildren(el("div", { class: "card notice" }, text));
+}
+
+function showError(text) {
+  document.getElementById("app").replaceChildren(el("div", { class: "card notice error" }, text));
+}
+
+async function switchVersion(datasetId) {
+  try {
+    state.selected = null;
+    render(await host.callTool("get_dashboard_data", { dataset_id: datasetId }));
+  } catch (err) {
+    showError(`Could not load ${datasetId}: ${err.message}`);
+  }
+}
+
+const EMBEDDED = JSON.parse(document.getElementById("dataprep-data").textContent);
+
+if (EMBEDDED) {
+  if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+  render(EMBEDDED);                                    // exported file: no host needed
+} else if (window.parent !== window) {
+  connectToHost().catch((err) => showError(`Could not connect to the host: ${err.message}`));
+} else {
+  showNotice("Open this dashboard from an MCP client, or create a standalone copy with export_dashboard.");
+}
+</script>
+</body>
+</html>
