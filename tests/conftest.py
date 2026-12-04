@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -31,3 +32,17 @@ def messy_csv(messy_df, tmp_path, monkeypatch):
     path = tmp_path / "messy.csv"
     messy_df.to_csv(path, index=False)
     return path
+
+
+@pytest.fixture
+def make_orders():
+    """Factory for a realistic orders table with an imbalanced 'returned' target."""
+    def make(n: int = 2000, seed: int = 0) -> pd.DataFrame:
+        rng = np.random.default_rng(seed)
+        return pd.DataFrame({
+            "amount": rng.lognormal(5, 1, n),
+            "channel": rng.choice(["web", "app", "store"], n),
+            "returned": rng.random(n) < 0.1,
+        })
+    return make
+

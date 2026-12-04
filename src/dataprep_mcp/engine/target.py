@@ -62,8 +62,9 @@ def analyze_target(df: pd.DataFrame, column: str) -> dict[str, Any]:
         warnings.append(f"'{column}' is a {kind} column; it cannot be a target directly.")
 
     if missing:
+        rows_text = "1 row has" if missing == 1 else f"{missing:,} rows have"
         warnings.append(
-            f"{missing} rows ({pct(missing, len(series))}%) have no target value; "
+            f"{rows_text} no target value ({pct(missing, len(series))}%); "
             "they cannot be used for training."
         )
     if looks_like_id(column, series):

@@ -84,6 +84,12 @@
   .timeline li { margin-bottom: 8px; }
   .notice { padding: 24px; text-align: center; color: var(--ink-2); }
   .error { color: var(--high); }
+  .ml-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 12px; }
+  .ml-grid h3, .ml h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; }
+  .alert { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--grid); }
+  .alert:first-of-type { border-top: 0; }
+  .ml td { vertical-align: top; }
+  .ml ul { margin: 0; padding-left: 18px; }
 </style>
 </head>
 <body>
@@ -256,8 +262,8 @@ const SEVERITY = {
 };
 
 /* Status always pairs an icon shape and a label with the colour. */
-function severityChip(severity) {
-  const s = SEVERITY[severity];
+function severityChip(severity, label) {
+  const s = { ...SEVERITY[severity], label: label || SEVERITY[severity].label };
   const icon = el("svg:svg", { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true" },
     severity === "high"
       ? el("svg:circle", { cx: 6, cy: 6, r: 6, fill: s.color })
@@ -441,6 +447,51 @@ function columnSection(d) {
     stats, chart);
 }
 
+const TASK_NAMES = {
+  binary_classification: "Binary classification",
+  multiclass_classification: "Multiclass classification",
+  regression: "Regression",
+  clustering: "Clustering",
+};
+
+function mlSection(d) {
+  const ml = d.ml;
+  if (!ml) return null;
+  const head = [el("h2", {}, "Machine learning plan"),
+    el("div", { class: "badges" },
+      el("span", { class: "badge" }, TASK_NAMES[ml.task] || "No task"),
+      ml.target && el("span", { class: "badge" }, `target: ${ml.target}`)),
+    el("p", {}, ml.task_reason)];
+  if (!ml.task) return el("section", { class: "card ml" }, head);
+
+  const alerts = [
+    ...ml.leakage_warnings.map((w) => el("div", { class: "alert" }, severityChip("high", "Leakage"), el("div", {}, w))),
+    ...ml.warnings.map((w) => el("div", { class: "alert" }, severityChip("medium", "Note"), el("div", {}, w))),
+  ];
+
+  const metrics = el("ul", {}, ml.metrics.map((m) => el("li", {},
+    el("b", {}, m.name), m.primary ? el("span", { class: "badge", style: "margin-left:6px" }, "Primary") : null,
+    el("div", { class: "muted" }, m.reason))));
+
+  const algorithms = el("table", {},
+    el("tr", {}, el("th", {}, "Model"), el("th", {}, "Why"), el("th", {}, "Watch out for")),
+    ml.algorithms.map((a) => el("tr", {},
+      el("td", {}, el("b", {}, a.name), el("div", { class: "muted" }, a.role)),
+      el("td", {}, el("ul", {}, a.reasons.map((r) => el("li", {}, r)))),
+      el("td", {}, el("ul", {}, a.limitations.map((r) => el("li", {}, r)))))));
+
+  const validation = ml.validation && el("div", {}, el("h3", {}, "Validation"),
+    el("p", {}, el("b", {}, ml.validation.strategy), " · ", ml.validation.reason));
+
+  const steps = ml.pipeline_steps.length && el("div", {}, el("h3", {}, "Pipeline steps (fit on training data only)"),
+    el("ul", {}, ml.pipeline_steps.map((p) => el("li", {}, `${p.step}: ${p.columns.join(", ")}`))));
+
+  return el("section", { class: "card ml" }, head,
+    alerts.length ? el("div", {}, el("h3", {}, "Check first"), alerts) : null,
+    el("div", { class: "ml-grid" }, el("div", {}, el("h3", {}, "Metrics"), metrics), validation, steps),
+    el("h3", { style: "margin-top:16px" }, "Algorithms"), algorithms);
+}
+
 function historySection(d) {
   if (!d.history.length) return null;
   return el("section", { class: "card" }, el("h2", {}, "Version history"),
@@ -462,6 +513,7 @@ function render(data) {
     tilesSection(data),
     el("div", { class: "grid-2" }, issuesSection(data), missingSection(data)),
     columnSection(data),
+    mlSection(data),
     historySection(data));
 }
 

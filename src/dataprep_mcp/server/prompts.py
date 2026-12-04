@@ -76,3 +76,26 @@ def register_prompts(mcp: FastMCP) -> None:
             "4. Call apply_preprocessing. I will approve operations in the form it shows.\n"
             "5. Report the new dataset id and compare the before and after statistics."
         )
+
+    @mcp.prompt(
+        name="explain_ml_recommendation",
+        description="Explain the ML recommendation for a dataset in plain language",
+    )
+    def explain_ml_recommendation(
+        dataset_id: Annotated[str, Field(description="ID returned by load_dataset")],
+        audience: Annotated[str, Field(description="beginner or expert")] = "beginner",
+    ) -> str:
+        return (
+            f"Call recommend_ml_approach for dataset {dataset_id} and explain the result "
+            f"to a {audience}.\n\n"
+            "1. Start with any leakage_warnings: they can make a model look far better "
+            "than it is.\n"
+            "2. Say which task was chosen and why (task_reason), and ask me to confirm it "
+            "matches what I want to predict.\n"
+            "3. Explain the primary metric and why it suits this data.\n"
+            "4. For each algorithm, give its role, its reasons and its limitations. "
+            "Explain why the baseline matters.\n"
+            "5. Explain the validation plan and the pipeline steps.\n"
+            "Use only the facts and numbers in the result. Keep measured facts "
+            "(dataset_facts) separate from suggestions, and do not invent scores."
+        )

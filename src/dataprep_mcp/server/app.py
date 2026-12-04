@@ -2,6 +2,7 @@ from fastmcp import FastMCP
 
 from dataprep_mcp.server.completions import complete_argument
 from dataprep_mcp.server.dashboard import register_dashboard
+from dataprep_mcp.server.ml_tools import register_ml_tools
 from dataprep_mcp.server.preprocessing_tools import register_preprocessing_tools
 from dataprep_mcp.server.prompts import register_prompts
 from dataprep_mcp.server.resources import register_resources
@@ -18,6 +19,8 @@ mcp = FastMCP(
         "To prepare for modelling: analyze_target -> set_target (after the user "
         "confirms) -> recommend_preprocessing -> apply_preprocessing. The user approves "
         "every change, and each applied change creates a new dataset version. "
+        "For modelling advice, call recommend_ml_approach and check its leakage "
+        "warnings first. "
         "To show results visually, call show_dashboard; if the client cannot display "
         "it, call export_dashboard to save it as an HTML file."
     ),
@@ -28,6 +31,7 @@ mcp = FastMCP(
 
 register_tools(mcp)
 register_preprocessing_tools(mcp)
+register_ml_tools(mcp)
 register_dashboard(mcp)
 register_resources(mcp)
 register_prompts(mcp)

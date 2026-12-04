@@ -6,13 +6,16 @@ from typing import Any
 from dataprep_mcp.engine import (
     distributions,
     loading,
+    ml_recommend,
     preprocessing,
     profiling,
     quality,
+    relationships,
     target,
 )
 from dataprep_mcp.schemas.dashboard import ColumnSummary, DashboardData, VersionInfo
 from dataprep_mcp.schemas.dataset import ColumnInfo, DatasetOverview
+from dataprep_mcp.schemas.ml import MLRecommendation
 from dataprep_mcp.schemas.preprocessing import PreprocessingPlan, TargetAnalysis
 from dataprep_mcp.schemas.profile import ColumnProfile, DatasetProfile, QualityReport
 from dataprep_mcp.server.session import DatasetEntry, store
@@ -92,6 +95,20 @@ def preprocessing_plan(entry: DatasetEntry) -> PreprocessingPlan:
         profile_dict(entry), quality_dict(entry), entry.target
     )
     return PreprocessingPlan(dataset_id=entry.dataset_id, target=entry.target, **plan)
+
+def ml_recommendation(entry: DatasetEntry, target_column: str | None = None) -> MLRecommendation:
+    """Recommendations for the given target, else the dataset's target, else clustering."""
+    chosen = target_column or entry.target
+    key = f"ml:{chosen}"
+    if key not in entry.cache:
+        info = target.analyze_target(entry.df, chosen) if chosen else None  # ValueError if unknown
+        associations = relationships.target_associations(entry.df, chosen) if chosen else []
+        plan = preprocessing.recommend_operations(profile_dict(entry), quality_dict(entry), chosen)
+        entry.cache[key] = ml_recommend.recommend(
+            profile_dict(entry), chosen, info, associations, plan["pipeline"]
+        )
+    return MLRecommendation(dataset_id=entry.dataset_id, target=chosen, **entry.cache[key])
+
 
 
 def history(entry: DatasetEntry) -> dict[str, Any]:
@@ -180,5 +197,6 @@ def dashboard_data(entry: DatasetEntry) -> DashboardData:
         column_summaries=summaries,
         versions=versions,
         history=entry.history,
+        ml=ml_recommendation(entry) if entry.target else None,
         generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
     )

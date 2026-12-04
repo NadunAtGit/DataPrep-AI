@@ -2,6 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from dataprep_mcp.schemas.ml import MLRecommendation
 from dataprep_mcp.schemas.profile import (
     ColumnKind,
     NumericStats,
@@ -71,6 +72,9 @@ class DashboardData(BaseModel):
     column_summaries: list[ColumnSummary]
     versions: list[VersionInfo]
     history: list[dict[str, Any]]
+    ml: MLRecommendation | None = Field(
+        default=None, description="ML recommendations, present once a target is set"
+    )
     generated_at: str
 
 
