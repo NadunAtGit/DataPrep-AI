@@ -18,8 +18,12 @@ dependencies = [
     "pydantic>=2.7",
 ]
 
+[project.optional-dependencies]
+agent = ["anthropic>=0.40"]
+
 [project.scripts]
 dataprep-mcp = "dataprep_mcp.__main__:main"
+dataprep-client = "dataprep_mcp.client.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

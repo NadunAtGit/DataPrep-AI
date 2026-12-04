@@ -37,3 +37,5 @@ workspace/
 !examples/**/*.csv
 
 reports/
+
+mcp_servers.json

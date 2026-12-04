@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "dataprep": {
+      "command": "python",
+      "args": ["-m", "dataprep_mcp"],
+      "env": {
+        "DATAPREP_ALLOWED_DIRS": "E:\\dataprep-mcp\\examples;E:\\dataprep-mcp\\data",
+        "DATAPREP_REPORTS_DIR": "E:\\dataprep-mcp\\data\\reports"
+      }
+    },
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "E:\\dataprep-mcp\\examples", "E:\\dataprep-mcp\\data"]
+    }
+  }
+}
