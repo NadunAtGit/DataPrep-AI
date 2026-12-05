@@ -44,6 +44,13 @@ LABELS = {
     "drop_rows_missing_target": "Drop rows with no '{column}' value",
 }
 
+FILL_OPTION = "fill"
+FillValueArg = Annotated[
+    bool | float | str,
+    Field(description="Value for the empty cells: a number for numeric columns, "
+          "an ISO date for date columns, true/false, or text"),
+]
+
 
 def _get_entry(dataset_id: str) -> DatasetEntry:
     try:
@@ -207,6 +214,95 @@ def register_preprocessing_tools(mcp: FastMCP) -> None:
             approval_method=decision.method,
             message=(
                 f"Created {new_entry.dataset_id} (version {new_entry.version}) from "
+                f"{dataset_id}, which is unchanged. Use {new_entry.dataset_id} from now on."
+            ),
+            resources=views.resource_uris(new_entry.dataset_id),
+        )
+
+    @mcp.tool(annotations=CREATES_VERSION, timeout=ANALYSIS_TIMEOUT_SECONDS)
+    async def fill_missing(
+        dataset_id: DatasetIdArg,
+        column: ColumnArg,
+        value: FillValueArg,
+        reason: Annotated[
+            str,
+            Field(description="Why this value is right, shown to the user, e.g. "
+                  "'no reviews yet, so the rate is 0'"),
+        ],
+        ctx: Context,
+        confirmed: Annotated[
+            bool,
+            Field(description="Only for clients that cannot show approval forms: true "
+                  "after the user explicitly approved this exact fill in the conversation. "
+                  "Ignored when the client can show a form."),
+        ] = False,
+    ) -> ApplyResult | mcp_types.InputRequiredResult:
+        """Fill the empty cells of one column with a fixed value, after the user approves.
+
+        Use it when an empty cell has a known meaning, e.g. 'never reviewed' means 0
+        reviews. For a typical value (median, mode) use the model pipeline instead,
+        which learns it from training data only. Creates a new version; the
+        source dataset is never modified.
+        """
+        entry = _get_entry(dataset_id)
+        try:
+            new_df, step = await anyio.to_thread.run_sync(
+                preprocessing.fill_missing, entry.df, column, value, reason
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        shown = step["details"]["value"]
+        label = f"Fill {step['details']['filled']:,} empty values in '{column}' with {shown!r}"
+        step_id = step["id"]
+
+        if approval.client_supports_forms(ctx):
+            state = json.dumps(
+                {"dataset_id": dataset_id, "fill": column, "value": shown}, default=str
+            )
+            message = (
+                f"Approve a change to {entry.path.name} ({dataset_id}).\n\n"
+                f"{label}.\nReason: {reason}\n\n"
+                "Tick the box to apply it. The original is kept; this creates a new version."
+            )
+            decision = await approval.request_approval(ctx, message, {FILL_OPTION: label}, state)
+            if isinstance(decision, mcp_types.InputRequiredResult):
+                return decision
+            approved = decision.status == "approved" and FILL_OPTION in decision.approved
+            method = decision.method
+            status = decision.status if decision.status != "approved" else "nothing_approved"
+        elif confirmed:
+            approved, method, status = True, "confirmed_in_conversation", "approved"
+        else:
+            raise ToolError(
+                f"This client cannot show an approval form. Ask the user: \"{label}? "
+                f"Reason: {reason}\" Only if they agree, call fill_missing again with the "
+                "same arguments and confirmed=true."
+            )
+
+        if not approved:
+            return ApplyResult(
+                status=status,
+                source_dataset_id=dataset_id,
+                not_approved=[step_id],
+                approval_method=method,
+                message="Nothing was changed: the fill was not approved.",
+            )
+
+        before = await anyio.to_thread.run_sync(preprocessing.quick_stats, entry.df)
+        after = await anyio.to_thread.run_sync(preprocessing.quick_stats, new_df)
+        new_entry = store.add_version(entry, new_df, [step])
+        logger.info("Filled %s in %s, created %s", column, dataset_id, new_entry.dataset_id)
+        return ApplyResult(
+            status="applied",
+            source_dataset_id=dataset_id,
+            new_dataset_id=new_entry.dataset_id,
+            approved=[step_id],
+            steps=[step],
+            before=before,
+            after=after,
+            approval_method=method,
+            message=(
+                f"{label}. Created {new_entry.dataset_id} (version {new_entry.version}) from "
                 f"{dataset_id}, which is unchanged. Use {new_entry.dataset_id} from now on."
             ),
             resources=views.resource_uris(new_entry.dataset_id),

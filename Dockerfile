@@ -5,7 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     DATAPREP_ALLOWED_DIRS=/data \
-    DATAPREP_REPORTS_DIR=/data/reports
+    DATAPREP_REPORTS_DIR=/data/reports \
+    DATAPREP_EXPORT_DIR=/data/exports
 
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
@@ -13,7 +14,7 @@ COPY src ./src
 RUN pip install .
 
 # Run as an ordinary user, not root.
-RUN useradd --create-home --uid 10001 app && mkdir -p /data/reports && chown -R app /data
+RUN useradd --create-home --uid 10001 app && mkdir -p /data/reports /data/exports && chown -R app /data
 USER app
 
 EXPOSE 8000

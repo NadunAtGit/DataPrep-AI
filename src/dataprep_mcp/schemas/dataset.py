@@ -32,3 +32,14 @@ class DatasetOverview(BaseModel):
     memory_mb: float
     column_info: list[ColumnInfo]
     sample: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class DataExportResult(BaseModel):
+    dataset_id: str
+    version: int
+    format: str
+    path: str = Field(description="Where the file was written (on the server's machine)")
+    rows: int
+    columns: int
+    bytes: int
+    message: str

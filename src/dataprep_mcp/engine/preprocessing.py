@@ -238,3 +238,90 @@ def apply_operations(
             "details": details,
         })
     return result, reports
+
+
+# --------------------------------------------------------------------------- #
+# Filling missing values with a value the user chose
+# --------------------------------------------------------------------------- #
+# Unlike imputation (median, mode), a fixed value learns nothing from the data,
+# so it is safe to apply to the whole dataset. It is a judgement call ("empty
+# means zero here"), which is why it is never recommended automatically.
+
+
+def _fill_value_for(series: pd.Series, value: Any) -> Any:
+    """Convert the user's value to the column's type, or raise ValueError."""
+    if pd.api.types.is_bool_dtype(series):
+        if isinstance(value, bool):
+            return value
+        text = str(value).strip().lower()
+        if text in {"true", "1", "yes"}:
+            return True
+        if text in {"false", "0", "no"}:
+            return False
+        raise ValueError(f"'{series.name}' holds true/false values; {value!r} is neither.")
+    if pd.api.types.is_numeric_dtype(series):
+        if isinstance(value, bool):
+            raise ValueError(f"'{series.name}' is numeric; use a number, not {value!r}.")
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"'{series.name}' is numeric; {value!r} is not a number.") from None
+        if pd.api.types.is_integer_dtype(series) and number.is_integer():
+            return int(number)
+        return number
+    if pd.api.types.is_datetime64_any_dtype(series):
+        try:
+            stamp = pd.Timestamp(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"'{series.name}' holds dates; {value!r} is not a date.") from None
+        if pd.isna(stamp):
+            raise ValueError(f"'{series.name}' holds dates; {value!r} is not a date.")
+        tz = getattr(series.dt, "tz", None)
+        if tz is not None:
+            stamp = stamp.tz_localize(tz) if stamp.tzinfo is None else stamp.tz_convert(tz)
+        elif stamp.tzinfo is not None:
+            stamp = stamp.tz_localize(None)
+        return stamp
+    return str(value)  # text and categorical columns
+
+
+def _json_value(value: Any) -> Any:
+    return value.isoformat() if isinstance(value, pd.Timestamp) else value
+
+
+def fill_missing(
+    df: pd.DataFrame, column: str, value: Any, reason: str = ""
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fill the empty cells of one column with a fixed value. Returns a new frame.
+
+    Raises ValueError when the column is unknown, has nothing to fill, or the
+    value does not fit the column's type.
+    """
+    if column not in df.columns:
+        raise ValueError(f"Unknown column '{column}'.")
+    missing = int(df[column].isna().sum())
+    if missing == 0:
+        raise ValueError(f"'{column}' has no empty values to fill.")
+    fill = _fill_value_for(df[column], value)
+
+    result = df.copy()
+    series = result[column]
+    if isinstance(series.dtype, pd.CategoricalDtype) and fill not in series.cat.categories:
+        series = series.cat.add_categories([fill])
+    result[column] = series.fillna(fill)
+    report = {
+        "id": f"fill_missing:{column}",
+        "op": "fill_missing",
+        "columns": [column],
+        "rows_before": len(df),
+        "rows_after": len(result),
+        "columns_before": df.shape[1],
+        "columns_after": result.shape[1],
+        "details": {
+            "filled": missing,
+            "filled_pct": pct(missing, len(df)),
+            "value": _json_value(fill),
+            "reason": reason,
+        },
+    }
+    return result, report

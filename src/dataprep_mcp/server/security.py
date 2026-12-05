@@ -51,3 +51,21 @@ def reports_dir() -> Path:
             "No folder to write reports to. Set DATAPREP_REPORTS_DIR or DATAPREP_ALLOWED_DIRS."
         )
     return dirs[0] / "reports"
+
+def exports_dir() -> Path:
+    """Folder for exported data: DATAPREP_EXPORT_DIR, else <first allowed folder>/exports.
+
+    The default sits inside an allowed folder, so an exported file can be loaded
+    again with load_dataset.
+    """
+    configured = os.environ.get("DATAPREP_EXPORT_DIR")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    dirs = allowed_dirs()
+    if not dirs:
+        raise PathNotAllowedError(
+            "No folder to write exports to. Set DATAPREP_EXPORT_DIR or DATAPREP_ALLOWED_DIRS."
+        )
+    return dirs[0] / "exports"
+
+

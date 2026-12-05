@@ -7,6 +7,9 @@ services:
       - "127.0.0.1:8000:8000"   # drop "127.0.0.1:" to expose it on your network
     environment:
       DATAPREP_AUTH_PUBLIC_KEY_FILE: /run/keys/public.pem
+      # Written into ./data on your computer, so files survive the container.
+      DATAPREP_REPORTS_DIR: /data/files/reports
+      DATAPREP_EXPORT_DIR: /data/files/exports
     volumes:
       - ./examples:/data/examples:ro
       - ./data:/data/files
